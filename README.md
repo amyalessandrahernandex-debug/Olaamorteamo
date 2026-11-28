@@ -1,2 +1,0 @@
-# Olaamorteamo
-NO

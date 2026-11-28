@@ -1,0 +1,950 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ocean Explorer</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#001a32;color:white;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block}
+button{border:0;border-radius:12px;padding:11px 15px;background:#087f9f;color:white;font-weight:800;font-size:14px;cursor:pointer}
+button:active{transform:scale(.96)}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:rgba(0,23,44,.78);border:1px solid rgba(120,220,255,.25);backdrop-filter:blur(8px);border-radius:14px;padding:10px 13px;box-shadow:0 5px 20px #00111d66}
+#stats{position:absolute;top:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap;max-width:75%;font-size:13px}
+.stat{white-space:nowrap}
+#mission{position:absolute;top:12px;right:12px;width:min(230px,42vw);font-size:12px}
+#mission strong{display:block;color:#8eeaff;margin-bottom:5px}
+#missionBar{height:6px;background:#16465b;border-radius:8px;overflow:hidden;margin-top:7px}
+#missionFill{height:100%;width:0;background:#4be4d0;transition:width .3s}
+#topButtons{position:absolute;right:12px;top:120px;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#topButtons button{padding:9px 12px}
+#hint{position:absolute;left:50%;top:25%;transform:translateX(-50%);font-size:13px;text-align:center;color:#d8f8ff;text-shadow:0 2px 5px #001;opacity:0;transition:opacity .2s}
+#toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:rgba(0,30,50,.92);border:1px solid #7ceaff;border-radius:16px;padding:17px 20px;text-align:center;width:min(310px,85vw);display:none;pointer-events:auto;box-shadow:0 10px 35px #0008}
+#toast h2{font-size:20px;margin:0 0 8px;color:#9beeff}
+#toast p{font-size:14px;line-height:1.5;margin:0 0 13px}
+#toast button{margin:3px}
+#controls{position:absolute;bottom:18px;left:18px;display:flex;align-items:flex-end;gap:12px;pointer-events:auto}
+#stick{width:116px;height:116px;border-radius:50%;background:#b9efff22;border:2px solid #b9efff77;position:relative;touch-action:none}
+#knob{position:absolute;width:46px;height:46px;left:33px;top:33px;border-radius:50%;background:#9beaffaa;border:2px solid #d9faff;box-shadow:0 0 15px #42c9ff66}
+#vertical{display:flex;flex-direction:column;gap:7px}
+#vertical button{width:48px;height:43px;padding:0;font-size:20px;background:#075d80cc}
+#actionArea{position:absolute;bottom:25px;right:18px;display:flex;flex-direction:column;gap:9px;pointer-events:auto;align-items:flex-end}
+#interact{display:none;background:#e2a94d;color:#2c1c08;min-width:125px}
+#journalBtn{background:#075c80cc}
+#overlay{position:fixed;inset:0;background:rgba(0,12,25,.82);display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+#dialog{width:min(440px,95vw);max-height:85vh;overflow:auto;background:linear-gradient(145deg,#073a5b,#031b35);border:1px solid #5ac8e9;border-radius:20px;padding:22px;box-shadow:0 15px 50px #0009}
+#dialog h1{font-size:23px;margin:0 0 12px;color:#a4edff}
+#dialog p{font-size:14px;line-height:1.55;color:#e0f7ff}
+#dialog .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+#dialog button.secondary{background:#244d65}
+#dialog .item{padding:11px;margin:9px 0;background:#ffffff0d;border:1px solid #ffffff1b;border-radius:12px;font-size:13px;line-height:1.5}
+#dialog .item strong{color:#8fe9ff}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#001a32;z-index:10;text-align:center;padding:25px}
+#loading h1{color:#9beaff}
+#loading p{font-size:13px;color:#b9dce9}
+@media(max-width:600px){
+ #stats{max-width:68%;gap:5px;font-size:11px}
+ #mission{top:86px;left:12px;right:auto;width:190px}
+ #topButtons{top:12px;right:12px}
+ #topButtons button{font-size:11px;padding:8px}
+ #stick{width:102px;height:102px}
+ #knob{left:28px;top:28px}
+ #controls{bottom:14px;left:12px;gap:7px}
+ #actionArea{bottom:20px;right:12px}
+}
+</style>
+</head>
+<body>
+<div id="loading">
+ <div>
+  <h1>🌊 OCEAN EXPLORER</h1>
+  <p>Preparando el océano...</p>
+ </div>
+</div>
+
+<div id="hud">
+ <div id="stats">
+  <div class="panel stat">🦪 <span id="pearls">0</span>/80</div>
+  <div class="panel stat">💎 <span id="specials">0</span>/15</div>
+  <div class="panel stat">🎁 <span id="chests">0</span>/25</div>
+  <div class="panel stat">🪙 <span id="coins">0</span></div>
+ </div>
+
+ <div id="mission" class="panel">
+  <strong>🎯 MISIÓN <span id="missionNumber">01</span></strong>
+  <span id="missionName">Explorador principiante</span>
+  <div id="missionText">Encuentra 10 perlas normales mi amor</div>
+  <div id="missionBar"><div id="missionFill"></div></div>
+ </div>
+
+ <div id="topButtons">
+  <button id="mapBtn">🗺️ MAPA</button>
+  <button id="shopBtn">⚡ VELOCIDAD</button>
+  <button id="saveBtn">💾 GUARDAR</button>
+ </div>
+
+ <div id="hint"></div>
+ <div id="toast">
+  <h2 id="toastTitle"></h2>
+  <p id="toastText"></p>
+  <button id="toastClose">Continuar</button>
+ </div>
+
+ <div id="controls">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="vertical">
+   <button id="up">▲</button>
+   <button id="down">▼</button>
+  </div>
+ </div>
+
+ <div id="actionArea">
+  <button id="interact">🎁 Abrir cofre</button>
+  <button id="journalBtn">💌 Mensajes</button>
+ </div>
+</div>
+
+<div id="overlay">
+ <div id="dialog">
+  <h1 id="dialogTitle">Ocean Explorer</h1>
+  <div id="dialogContent"></div>
+  <div class="actions" id="dialogActions"></div>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+"use strict";
+
+const $ = id => document.getElementById(id);
+if (!window.THREE) {
+ $("loading").innerHTML = "<div><h1>No se pudo cargar el océano</h1><p>Comprueba tu conexión a internet y vuelve a cargar la página.</p></div>";
+ return;
+}
+
+/* --------------------------------------------------
+   DATOS Y GUARDADO
+-------------------------------------------------- */
+
+const SAVE_KEY = "oceanExplorerFast";
+const SAVE_VERSION = 2;
+
+const freshState = {
+ version:SAVE_VERSION,
+ pearls:0,
+ specials:0,
+ chests:0,
+ coins:0,
+ speed:3.6,
+ collected:[],
+ opened:[],
+ completedMissions:[],
+ x:0,y:-22,z:0,yaw:0
+};
+
+let state = {...freshState};
+
+try {
+ const old = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+ if (old && typeof old === "object") {
+  state = {...freshState,...old};
+  state.collected = Array.isArray(old.collected) ? old.collected : [];
+  state.opened = Array.isArray(old.opened) ? old.opened : [];
+  state.completedMissions = Array.isArray(old.completedMissions) ? old.completedMissions : [];
+  if (!old.version || old.version < SAVE_VERSION) {
+   state.speed = Math.max(3.6, Number(old.speed || 1.8) * 2);
+  }
+  state.version = SAVE_VERSION;
+ }
+} catch(e) {
+ state = {...freshState};
+}
+
+function saveGame() {
+ try {
+  state.version = SAVE_VERSION;
+  const p = player ? player.position : null;
+  if (p) {
+   state.x = p.x;
+   state.y = p.y;
+   state.z = p.z;
+   state.yaw = player.rotation.y;
+  }
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  showHint("Progreso guardado 💙",1300);
+ } catch(e) {
+  showHint("No se pudo guardar el progreso",1800);
+ }
+}
+
+/* --------------------------------------------------
+   ESCENA 3D
+-------------------------------------------------- */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x063b61);
+scene.fog = new THREE.FogExp2(0x07517a,0.009);
+
+const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,350);
+camera.position.set(0,-17,9);
+
+const renderer = new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+document.body.appendChild(renderer.domElement);
+renderer.domElement.style.position = "fixed";
+renderer.domElement.style.inset = "0";
+renderer.domElement.style.zIndex = "0";
+
+scene.add(new THREE.HemisphereLight(0x9beaff,0x06213b,1.15));
+
+const sunlight = new THREE.DirectionalLight(0x9ceaff,1.35);
+sunlight.position.set(-25,35,15);
+scene.add(sunlight);
+
+const blueLight = new THREE.PointLight(0x13a9e8,1.5,90);
+blueLight.position.set(0,-8,0);
+scene.add(blueLight);
+
+const floorMat = new THREE.MeshStandardMaterial({
+ color:0x123e52,roughness:1
+});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(150,150),floorMat);
+floor.rotation.x=-Math.PI/2;
+floor.position.y=-25;
+scene.add(floor);
+
+/* Luz submarina: haces translúcidos */
+const rayMat = new THREE.MeshBasicMaterial({
+ color:0x6edfff,transparent:true,opacity:.055,
+ side:THREE.DoubleSide,depthWrite:false
+});
+for(let i=0;i<11;i++){
+ const ray = new THREE.Mesh(new THREE.CylinderGeometry(.2,3,45,8,1,true),rayMat);
+ ray.position.set(-45+i*9,-1,-15+(i%3)*12);
+ ray.rotation.z=(i%2?-.13:.13);
+ ray.rotation.x=.18;
+ scene.add(ray);
+}
+
+/* Partículas suspendidas */
+const particleCount=700;
+const particlePositions=new Float32Array(particleCount*3);
+for(let i=0;i<particleCount;i++){
+ particlePositions[i*3]=(Math.random()-.5)*115;
+ particlePositions[i*3+1]=-24+Math.random()*38;
+ particlePositions[i*3+2]=(Math.random()-.5)*115;
+}
+const particleGeo=new THREE.BufferGeometry();
+particleGeo.setAttribute("position",new THREE.BufferAttribute(particlePositions,3));
+const particleMat=new THREE.PointsMaterial({
+ color:0xa6edff,size:.13,transparent:true,opacity:.55,
+ depthWrite:false
+});
+const particles=new THREE.Points(particleGeo,particleMat);
+scene.add(particles);
+
+/* --------------------------------------------------
+   GENERADOR DETERMINISTA DE OBJETOS
+-------------------------------------------------- */
+
+let seed=11011;
+function random(){
+ seed=(seed*1664525+1013904223)>>>0;
+ return seed/4294967296;
+}
+function rand(min,max){return min+random()*(max-min)}
+
+const worldObjects=[];
+const pearls=[];
+const specialPearls=[];
+const chests=[];
+
+function mat(color,roughness=.8,extra={}){
+ return new THREE.MeshStandardMaterial({color,roughness,...extra});
+}
+
+const pearlMaterial=mat(0xf1ffff,.22,{metalness:.15,emissive:0x3d8799,emissiveIntensity:.25});
+const specialMaterial=mat(0x8bdeff,.18,{
+ metalness:.35,emissive:0x1679ff,emissiveIntensity:.65
+});
+const chestWood=mat(0x80502e,.85);
+const chestGold=mat(0xe7b84d,.35,{metalness:.65});
+const chestOpenMat=mat(0x3b3028,.9);
+
+function addPearl(id,special,x,y,z){
+ const group=new THREE.Group();
+ const sphere=new THREE.Mesh(
+  new THREE.SphereGeometry(special?.48:.32,18,14),
+  special?specialMaterial:pearlMaterial
+ );
+ group.add(sphere);
+
+ const ring=new THREE.Mesh(
+  new THREE.TorusGeometry(special?.68:.44,.045,8,24),
+  mat(special?0x64dfff:0xa9f7ff,.35,{emissive:special?0x168dff:0x246c83,emissiveIntensity:.4})
+ );
+ ring.rotation.x=Math.PI/2;
+ group.add(ring);
+ group.position.set(x,y,z);
+ group.userData={id,special,baseY:y,phase:rand(0,6)};
+ scene.add(group);
+ worldObjects.push(group);
+ (special?specialPearls:pearls).push(group);
+}
+
+function addChest(id,x,y,z){
+ const group=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.BoxGeometry(1.45,.85,1.05),chestWood);
+ base.position.y=.45;
+ group.add(base);
+
+ const lidPivot=new THREE.Group();
+ lidPivot.position.set(0,.82,-.5);
+ const lid=new THREE.Mesh(new THREE.BoxGeometry(1.48,.25,1.08),chestWood);
+ lid.position.set(0,.12,.5);
+ lidPivot.add(lid);
+ group.add(lidPivot);
+
+ const band=new THREE.Mesh(new THREE.BoxGeometry(1.5,.13,1.1),chestGold);
+ band.position.y=.53;
+ group.add(band);
+
+ const lock=new THREE.Mesh(new THREE.BoxGeometry(.25,.3,.12),chestGold);
+ lock.position.set(0,.57,-.56);
+ group.add(lock);
+
+ group.position.set(x,y,z);
+ group.userData={id,lidPivot,opened:false};
+ scene.add(group);
+ chests.push(group);
+ worldObjects.push(group);
+}
+
+/* Ubicaciones estables: 80 perlas normales */
+for(let i=0;i<80;i++){
+ const angle=random()*Math.PI*2;
+ const radius=rand(7,48);
+ const x=Math.cos(angle)*radius;
+ const z=Math.sin(angle)*radius;
+ const y=rand(-22,-7);
+ addPearl("p"+i,false,x,y,z);
+}
+
+/* 15 perlas especiales */
+for(let i=0;i<15;i++){
+ const angle=random()*Math.PI*2;
+ const radius=rand(10,47);
+ const x=Math.cos(angle)*radius;
+ const z=Math.sin(angle)*radius;
+ const y=rand(-19,-5);
+ addPearl("s"+i,true,x,y,z);
+}
+
+/* 25 cofres repartidos por el mapa */
+for(let i=0;i<25;i++){
+ const angle=(i/25)*Math.PI*2+rand(-.18,.18);
+ const radius=rand(10,46);
+ const x=Math.cos(angle)*radius;
+ const z=Math.sin(angle)*radius;
+ addChest("c"+i,-24,x,z);
+}
+
+/* Ocultar objetos ya recogidos */
+for(const obj of [...pearls,...specialPearls]){
+ if(state.collected.includes(obj.userData.id)) obj.visible=false;
+}
+for(const chest of chests){
+ if(state.opened.includes(chest.userData.id)){
+  chest.userData.opened=true;
+  chest.userData.lidPivot.rotation.x=-1.45;
+ }
+}
+
+/* --------------------------------------------------
+   AMBIENTE: ROCAS, CORALES, ALGAS Y PECES
+-------------------------------------------------- */
+
+const rockMat=mat(0x345566,1);
+const coralColors=[0xf07d70,0xffb66b,0xd779bd,0x5ccfc0,0x8d9cff];
+
+for(let i=0;i<55;i++){
+ const x=rand(-55,55),z=rand(-55,55);
+ if(Math.hypot(x,z)<5) continue;
+ const rock=new THREE.Mesh(
+  new THREE.DodecahedronGeometry(rand(.6,2.2),1),
+  rockMat
+ );
+ rock.position.set(x,-24.6,z);
+ rock.scale.set(rand(.8,1.8),rand(.5,1.2),rand(.8,1.6));
+ rock.rotation.set(rand(0,2),rand(0,2),rand(0,2));
+ scene.add(rock);
+}
+
+function makeCoral(x,z,color){
+ const group=new THREE.Group();
+ const coralMat=mat(color,.7,{emissive:color,emissiveIntensity:.08});
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.25,2.2,7),coralMat);
+ trunk.position.y=1.1;
+ group.add(trunk);
+ for(let j=0;j<4;j++){
+  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.07,.13,1.15,7),coralMat);
+  branch.position.set((j%2?1:-1)*.38,.9+j*.27,0);
+  branch.rotation.z=(j%2?-.65:.65);
+  group.add(branch);
+ }
+ group.position.set(x,-25,z);
+ scene.add(group);
+}
+
+for(let i=0;i<45;i++){
+ const x=rand(-53,53),z=rand(-53,53);
+ if(Math.hypot(x,z)<7) continue;
+ makeCoral(x,z,coralColors[Math.floor(random()*coralColors.length)]);
+}
+
+/* Algas */
+const seaweedMat=mat(0x278d70,.8,{emissive:0x063b25,emissiveIntensity:.15});
+const seaweeds=[];
+for(let i=0;i<65;i++){
+ const group=new THREE.Group();
+ for(let j=0;j<3;j++){
+  const leaf=new THREE.Mesh(new THREE.ConeGeometry(.18,rand(1.4,2.5),6),seaweedMat);
+  leaf.position.set((j-1)*.25,rand(.7,1.2),0);
+  leaf.rotation.z=(j-1)*.23;
+  group.add(leaf);
+ }
+ group.position.set(rand(-55,55),-24.7,rand(-55,55));
+ scene.add(group);
+ seaweeds.push(group);
+}
+
+/* Peces decorativos */
+const fishGroups=[];
+const fishMat=mat(0x6ed4db,.45,{emissive:0x155e75,emissiveIntensity:.2});
+for(let i=0;i<13;i++){
+ const fish=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),fishMat);
+ body.scale.set(1.5,.65,.6);
+ fish.add(body);
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.27,.55,4),fishMat);
+ tail.rotation.z=-Math.PI/2;
+ tail.position.x=-.72;
+ fish.add(tail);
+ fish.position.set(rand(-45,45),rand(-14,-4),rand(-45,45));
+ fish.userData={originX:fish.position.x,originZ:fish.position.z,speed:rand(.5,1.3),phase:rand(0,6)};
+ scene.add(fish);
+ fishGroups.push(fish);
+}
+
+/* --------------------------------------------------
+   PERSONAJE: PERRITO ESTILIZADO
+-------------------------------------------------- */
+
+const player=new THREE.Group();
+const dogMat=mat(0xf5e8cb,.9);
+const darkMat=mat(0x292a32,.8);
+const noseMat=mat(0x171b20,.4);
+const eyeMat=mat(0x111820,.25);
+const whiteMat=mat(0xffffff,.5);
+
+function sphere(parent,material,x,y,z,sx,sy,sz){
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),material);
+ mesh.position.set(x,y,z);
+ mesh.scale.set(sx,sy,sz);
+ parent.add(mesh);
+ return mesh;
+}
+
+sphere(player,dogMat,0,.65,0,.65,.55,.78);
+sphere(player,dogMat,0,1.25,.38,.53,.52,.52);
+sphere(player,whiteMat,0,1.12,.78,.37,.25,.27);
+sphere(player,noseMat,0,1.2,1.02,.12,.09,.1);
+
+sphere(player,eyeMat,-.2,1.39,.79,.055,.075,.045);
+sphere(player,eyeMat,.2,1.39,.79,.055,.075,.045);
+
+const ear1=sphere(player,darkMat,-.42,1.65,.32,.2,.38,.16);
+ear1.rotation.z=-.35;
+const ear2=sphere(player,darkMat,.42,1.65,.32,.2,.38,.16);
+ear2.rotation.z=.35;
+
+/* Patitas */
+const legs=[];
+for(const x of [-.38,.38]){
+ for(const z of [-.4,.4]){
+  const leg=sphere(player,dogMat,x,.25,z,.17,.35,.18);
+  legs.push(leg);
+ }
+}
+
+/* Cola */
+const tail=sphere(player,dogMat,0,.83,-.75,.13,.13,.48);
+tail.rotation.x=-.45;
+
+player.position.set(
+ THREE.MathUtils.clamp(Number(state.x)||0,-53,53),
+ THREE.MathUtils.clamp(Number(state.y)||-22,-23,-3),
+ THREE.MathUtils.clamp(Number(state.z)||0,-53,53)
+);
+player.rotation.y=Number(state.yaw)||0;
+scene.add(player);
+
+/* Cámara */
+let cameraYaw=0;
+let cameraPitch=.22;
+let cameraDistance=8;
+let dragging=false;
+let lastPointerX=0,lastPointerY=0;
+
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse" && e.button!==0) return;
+ dragging=true;
+ lastPointerX=e.clientX;
+ lastPointerY=e.clientY;
+ renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener("pointermove",e=>{
+ if(!dragging) return;
+ const dx=e.clientX-lastPointerX;
+ const dy=e.clientY-lastPointerY;
+ lastPointerX=e.clientX;
+ lastPointerY=e.clientY;
+ cameraYaw-=dx*.005;
+ cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.003,-.15,.85);
+});
+renderer.domElement.addEventListener("pointerup",()=>dragging=false);
+renderer.domElement.addEventListener("pointercancel",()=>dragging=false);
+
+/* --------------------------------------------------
+   CONTROLES
+-------------------------------------------------- */
+
+let joyX=0,joyY=0,vertical=0;
+let keys={};
+let moving=false;
+let modalOpen=false;
+let toastOpen=false;
+
+const stick=$("stick"),knob=$("knob");
+let stickPointer=null;
+
+function updateStick(e){
+ const r=stick.getBoundingClientRect();
+ const cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=e.clientX-cx,dy=e.clientY-cy;
+ const max=35;
+ const len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ joyX=dx/max;
+ joyY=dy/max;
+ knob.style.transform=`translate(${dx}px,${dy}px)`;
+}
+
+stick.addEventListener("pointerdown",e=>{
+ stickPointer=e.pointerId;
+ stick.setPointerCapture(e.pointerId);
+ updateStick(e);
+});
+stick.addEventListener("pointermove",e=>{
+ if(e.pointerId===stickPointer) updateStick(e);
+});
+function resetStick(){
+ stickPointer=null;joyX=0;joyY=0;knob.style.transform="translate(0,0)";
+}
+stick.addEventListener("pointerup",resetStick);
+stick.addEventListener("pointercancel",resetStick);
+
+function holdButton(id,value){
+ const el=$(id);
+ el.addEventListener("pointerdown",e=>{e.preventDefault();vertical=value});
+ el.addEventListener("pointerup",()=>{if(vertical===value)vertical=0});
+ el.addEventListener("pointerleave",()=>{if(vertical===value)vertical=0});
+ el.addEventListener("pointercancel",()=>{if(vertical===value)vertical=0});
+}
+holdButton("up",1);
+holdButton("down",-1);
+
+window.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key===" " || e.key==="Enter") e.preventDefault();
+ if(e.key.toLowerCase()==="e") interactWithChest();
+});
+window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+/* --------------------------------------------------
+   MENSAJES Y VENTANAS
+-------------------------------------------------- */
+
+function showHint(message,duration=1800){
+ const h=$("hint");
+ h.textContent=message;
+ h.style.opacity=1;
+ clearTimeout(showHint.timer);
+ showHint.timer=setTimeout(()=>h.style.opacity=0,duration);
+}
+
+function showToast(title,message){
+ $("toastTitle").textContent=title;
+ $("toastText").textContent=message;
+ $("toast").style.display="block";
+ toastOpen=true;
+}
+$("toastClose").onclick=()=>{
+ $("toast").style.display="none";
+ toastOpen=false;
+};
+
+function openDialog(title,html,buttons=[]){
+ $("dialogTitle").textContent=title;
+ $("dialogContent").innerHTML=html;
+ const actions=$("dialogActions");
+ actions.innerHTML="";
+ buttons.forEach(b=>{
+  const btn=document.createElement("button");
+  btn.textContent=b.label;
+  if(b.secondary) btn.className="secondary";
+  btn.onclick=b.action;
+  actions.appendChild(btn);
+ });
+ const close=document.createElement("button");
+ close.textContent="Cerrar";
+ close.className="secondary";
+ close.onclick=closeDialog;
+ actions.appendChild(close);
+ $("overlay").style.display="flex";
+ modalOpen=true;
+}
+function closeDialog(){
+ $("overlay").style.display="none";
+ modalOpen=false;
+}
+
+$("mapBtn").onclick=()=>{
+ openDialog("🗺️ Mapa del océano",
+  `<p>Explora un mundo submarino compacto. Los tesoros están repartidos por toda la zona.</p>
+   <div class="item">🦪 Perlas normales: <strong>${state.pearls}/80</strong></div>
+   <div class="item">💎 Perlas especiales: <strong>${state.specials}/15</strong></div>
+   <div class="item">🎁 Cofres abiertos: <strong>${state.chests}/25</strong></div>
+   <p>Tu posición se guarda automáticamente. Usa el joystick para moverte, los botones ▲ y ▼ para subir y bajar, y arrastra la pantalla para mover la cámara.</p>`);
+};
+
+$("saveBtn").onclick=saveGame;
+
+/* Mensajes para Michelle */
+const loveMessages=[
+ "Mi amor, en esta y en mil vidas, volvería a encontrarte. ❤️‍🩹",
+ "Te amo como no te imaginas,amo que seas Michelle, no necesito una versión distinta de vos, te amo a tí.",
+ "Me gusta pensar en todos los lugares que todavía nos faltan por conocer.",
+ "No necesito que cada día sea perfecto para sentir que vale la pena compartirlo con vos.",
+ "Entre tantas personas, qué bonito que nuestras historias se hayan encontrado.",
+ "11·11. Una fecha, que se volvió muy importante para mí.",
+ "Quiero seguir descubriendo tus pensamientos, tus sueños y todas tus pequeñas rarezas.",
+ "Nunca olvides lo valiosa que sos mi amor.",
+ "Quiero seguir descubriendo tus pensamientos, tus sueños y todas tus pequeñas rarezas.",
+ "Mi parte favorita de muchos días es saber que existís en ellos."
+];
+
+$("journalBtn").onclick=()=>{
+ const html=loveMessages.map((m,i)=>`<div class="item"><strong>Mensaje ${String(i+1).padStart(2,"0")}</strong><br>${m}</div>`).join("");
+ openDialog("💌 Amor mío",html);
+};
+
+/* --------------------------------------------------
+   MISIONES
+-------------------------------------------------- */
+
+const missions=[
+ {name:"Explora",text:"Encuentra 10 perlas normales",goal:10,type:"pearls",reward:25},
+ {name:"Buscador de tesoros",text:"Abre 5 cofres",goal:5,type:"chests",reward:40},
+ {name:"Perlas especial",text:"Encuentra 3 perlas especiales",goal:3,type:"specials",reward:60}
+];
+
+function missionProgress(m){
+ return Math.min(state[m.type]||0,m.goal);
+}
+
+function updateMission(){
+ let index=state.completedMissions.length;
+ if(index>=missions.length){
+  $("missionNumber").textContent="✓";
+  $("missionName").textContent="¡Misiones completadas!";
+  $("missionText").textContent="Has terminado todas las misiones mi amor.";
+  $("missionFill").style.width="100%";
+  return;
+ }
+ const m=missions[index];
+ const progress=missionProgress(m);
+ $("missionNumber").textContent=String(index+1).padStart(2,"0");
+ $("missionName").textContent=m.name;
+ $("missionText").textContent=`${m.text} (${progress}/${m.goal})`;
+ $("missionFill").style.width=(progress/m.goal*100)+"%";
+ if(progress>=m.goal){
+  state.completedMissions.push(index);
+  state.coins+=m.reward;
+  saveGame();
+  showToast("¡MISIÓN COMPLETADA AMORCITO! 🎉",`Has conseguido ${m.reward} monedas. ¡Sigue explorando!`);
+  updateMission();
+ }
+}
+
+/* --------------------------------------------------
+   RECOGIDA DE PERLAS
+-------------------------------------------------- */
+
+function collectPearl(obj){
+ const id=obj.userData.id;
+ if(state.collected.includes(id)) return;
+ state.collected.push(id);
+ obj.visible=false;
+
+ if(obj.userData.special){
+  state.specials++;
+  state.coins+=8;
+  showToast("💎 ¡Perla especial!",loveMessages[(state.specials-1)%loveMessages.length]);
+ }else{
+  state.pearls++;
+  state.coins+=2;
+ }
+ updateHUD();
+ updateMission();
+ saveGame();
+}
+
+function updateHUD(){
+ $("pearls").textContent=state.pearls;
+ $("specials").textContent=state.specials;
+ $("chests").textContent=state.chests;
+ $("coins").textContent=state.coins;
+}
+
+/* --------------------------------------------------
+   COFRES: SE ABREN CON BOTÓN, NO AUTOMÁTICAMENTE
+-------------------------------------------------- */
+
+let nearbyChest=null;
+
+function findNearbyChest(){
+ let nearest=null,dist=Infinity;
+ for(const chest of chests){
+  if(chest.userData.opened) continue;
+  const d=player.position.distanceTo(chest.position);
+  if(d<4.2 && d<dist){nearest=chest;dist=d}
+ }
+ return nearest;
+}
+
+function interactWithChest(){
+ if(modalOpen || toastOpen) return;
+ const chest=findNearbyChest();
+ if(!chest){
+  showHint("Acércate a un cofre para abrirlo");
+  return;
+ }
+ const id=chest.userData.id;
+ if(chest.userData.opened || state.opened.includes(id)) return;
+
+ chest.userData.opened=true;
+ state.opened.push(id);
+ chest.userData.lidPivot.rotation.x=-1.45;
+ state.chests++;
+ state.coins+=12;
+
+ const message=loveMessages[(state.chests+3)%loveMessages.length];
+ updateHUD();
+ updateMission();
+ saveGame();
+ showToast("🎁 ¡Encontraste un cofre mamoy!",`Dentro había monedas y un mensaje especial para ti:<br><br>“${message}”`);
+}
+
+$("interact").onclick=interactWithChest;
+
+/* --------------------------------------------------
+   TIENDA DE VELOCIDAD
+-------------------------------------------------- */
+
+$("shopBtn").onclick=()=>{
+ const cost=50;
+ const html=`
+ <p>Mejora la velocidad de tu perrito para recorrer el océano más rápido.</p>
+ <div class="item">⚡ Velocidad actual: <strong>${state.speed.toFixed(1)}x</strong></div>
+ <div class="item">🪙 Precio de mejora: <strong>${cost} monedas</strong></div>
+ <div class="item">🪙 Tus monedas: <strong>${state.coins}</strong></div>`;
+ openDialog("⚡ Tienda de velocidad",html,[{
+  label:"Comprar mejora",
+  action:()=>{
+   if(state.coins<cost){showHint("No tienes suficientes monedas");return}
+   state.coins-=cost;
+   state.speed=Math.min(8,state.speed+.5);
+   saveGame();
+   updateHUD();
+   closeDialog();
+   showToast("¡Velocidad mejorada!","Tu perrito ahora puede explorar más rápido. ⚡");
+  }
+ }]);
+};
+
+/* --------------------------------------------------
+   MOVIMIENTO Y CÁMARA
+-------------------------------------------------- */
+
+const clock=new THREE.Clock();
+let elapsed=0;
+
+function updatePlayer(dt){
+ if(modalOpen || toastOpen) return;
+
+ let forward=0,side=0;
+ if(keys["w"]||keys["arrowup"]) forward+=1;
+ if(keys["s"]||keys["arrowdown"]) forward-=1;
+ if(keys["a"]||keys["arrowleft"]) side-=1;
+ if(keys["d"]||keys["arrowright"]) side+=1;
+
+ forward+=-joyY;
+ side+=joyX;
+ const len=Math.hypot(forward,side);
+ if(len>1){forward/=len;side/=len}
+
+ const verticalInput=vertical+(keys["q"]?1:0)+(keys["e"]?-1:0);
+ const movingNow=Math.abs(forward)+Math.abs(side)+Math.abs(verticalInput)>.05;
+ moving=movingNow;
+
+ const speed=14*(state.speed/1.8);
+ const angle=player.rotation.y+cameraYaw;
+ const moveX=(Math.sin(angle)*forward+Math.cos(angle)*side)*speed*dt;
+ const moveZ=(Math.cos(angle)*forward-Math.sin(angle)*side)*speed*dt;
+
+ player.position.x=THREE.MathUtils.clamp(player.position.x+moveX,-54,54);
+ player.position.z=THREE.MathUtils.clamp(player.position.z+moveZ,-54,54);
+ player.position.y=THREE.MathUtils.clamp(player.position.y+verticalInput*speed*.7*dt,-23,-3);
+
+ if(Math.abs(forward)+Math.abs(side)>.05){
+  const targetYaw=Math.atan2(moveX,moveZ);
+  player.rotation.y=targetYaw;
+ }
+
+ const bob=movingNow?Math.sin(elapsed*12)*.045:Math.sin(elapsed*2)*.018;
+ player.position.y+=bob*dt*3;
+ tail.rotation.x=-.45+Math.sin(elapsed*7)*.2;
+ legs.forEach((leg,i)=>{
+  leg.rotation.x=movingNow?Math.sin(elapsed*12+(i%2)*Math.PI)*.35:0;
+ });
+
+ const target=new THREE.Vector3(
+  player.position.x-Math.sin(cameraYaw)*cameraDistance,
+  player.position.y+2.5+cameraPitch*5,
+  player.position.z+Math.cos(cameraYaw)*cameraDistance
+ );
+ camera.position.lerp(target,1-Math.pow(.001,dt));
+ camera.lookAt(player.position.x,player.position.y+1.1,player.position.z);
+}
+
+/* --------------------------------------------------
+   ACTUALIZACIÓN DE OBJETOS
+-------------------------------------------------- */
+
+function updateObjects(dt){
+ for(const obj of [...pearls,...specialPearls]){
+  if(!obj.visible) continue;
+  obj.rotation.y+=dt*1.1;
+  obj.position.y=obj.userData.baseY+Math.sin(elapsed*2+obj.userData.phase)*.17;
+
+  if(player.position.distanceTo(obj.position)<1.65){
+   collectPearl(obj);
+   if(toastOpen) break;
+  }
+ }
+
+ for(const group of seaweeds){
+  group.rotation.z=Math.sin(elapsed*1.3+group.position.x)*.08;
+ }
+
+ for(const fish of fishGroups){
+  fish.position.x=fish.userData.originX+Math.sin(elapsed*fish.userData.speed+fish.userData.phase)*3;
+  fish.position.z=fish.userData.originZ+Math.cos(elapsed*fish.userData.speed*.7+fish.userData.phase)*2;
+  fish.rotation.y=Math.sin(elapsed*fish.userData.speed+fish.userData.phase)*.3;
+ }
+
+ nearbyChest=findNearbyChest();
+ const interact=$("interact");
+ if(nearbyChest && !modalOpen && !toastOpen){
+  interact.style.display="block";
+  $("hint").textContent="Estás cerca de un cofre";
+  $("hint").style.opacity=1;
+ }else{
+  interact.style.display="none";
+  if($("hint").textContent==="Estás cerca de un cofre") $("hint").style.opacity=0;
+ }
+}
+
+/* --------------------------------------------------
+   BUCLE PRINCIPAL
+-------------------------------------------------- */
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ elapsed+=dt;
+
+ updatePlayer(dt);
+ updateObjects(dt);
+
+ particles.rotation.y+=dt*.006;
+ blueLight.position.x=Math.sin(elapsed*.3)*12;
+ blueLight.position.z=Math.cos(elapsed*.3)*12;
+
+ renderer.render(scene,camera);
+}
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+});
+
+/* Guardado automático */
+setInterval(()=>{
+ if(!modalOpen) {
+  try{
+   state.version=SAVE_VERSION;
+   state.x=player.position.x;
+   state.y=player.position.y;
+   state.z=player.position.z;
+   state.yaw=player.rotation.y;
+   localStorage.setItem(SAVE_KEY,JSON.stringify(state));
+  }catch(e){}
+ }
+},5000);
+
+window.addEventListener("beforeunload",()=>{
+ try{
+  state.x=player.position.x;
+  state.y=player.position.y;
+  state.z=player.position.z;
+  state.yaw=player.rotation.y;
+  localStorage.setItem(SAVE_KEY,JSON.stringify(state));
+ }catch(e){}
+});
+
+/* Inicio */
+updateHUD();
+updateMission();
+$("loading").style.display="none";
+showToast(
+ "🌊 ¡Bienvenida a Ocean Explorer amor!",
+ "Uno de los tantos juegos que creé para tí, esperote guste, recoje las perlas especiales, abre los confres y descubre los mensajes secretos, te amo ❤️‍🩹"
+);
+animate();
+
+})();
+</script>
+</body>
+</html>
